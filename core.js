@@ -52,5 +52,15 @@ function analyzeCase(c={}){
  return {score:Math.min(100,score),signals,questions};
 }
 function rankCases(cases){return cases.map((c,index)=>({index,...analyzeCase(c)})).sort((a,b)=>b.score-a.score||a.index-b.index);}
-return {newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases};
+const moduleFields=['title','skill','instructions','prerequisites','evaluation'];
+function exportModule(cases,meta={}){
+ if(meta.reviewed!==true)throw Error('Review and approve the module instructions.');
+ if(moduleFields.some(f=>!str(meta[f])||redact(meta[f]).count||typeof meta[f]!=='string'||meta[f].length>limit))throw Error('Complete all module fields and remove detected sensitive patterns.');
+ const x=exportDataset(cases);
+ if(!x.summary.exported)throw Error('Approve at least one valid case first.');
+ const lines=t=>t.trim()?t.trim().split('\n').map(JSON.parse):[];
+ const metadata=Object.fromEntries(moduleFields.map(f=>[f,str(meta[f])]));
+ return {schema:'expert-dataset-kit/module/1',metadata,license_status:'not_granted',train:lines(x.train),eval:lines(x.eval),report:x.summary,notes:['Model-agnostic data package, not executable training code. Review compatibility, usage rights and independent holdout before training.','This export grants no license or marketplace authorization.']};
+}
+return {newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases,exportModule};
 });

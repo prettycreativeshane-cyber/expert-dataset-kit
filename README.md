@@ -6,7 +6,7 @@
 
 An offline workbench for discovering, reviewing, and exporting high-value examples of how experts make decisions.
 
-![Version](https://img.shields.io/badge/version-0.2.0-19261b)
+![Version](https://img.shields.io/badge/version-0.3.0-19261b)
 ![License](https://img.shields.io/badge/license-MIT-19261b)
 ![Runtime](https://img.shields.io/badge/runtime-vanilla_JS-19261b)
 ![Privacy](https://img.shields.io/badge/privacy-local_only-19261b)
@@ -15,7 +15,9 @@ An offline workbench for discovering, reviewing, and exporting high-value exampl
 
 </div>
 
-![Screenshot of the local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
+![Screenshot of the v0.2 local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
+
+*Decision discovery shown with fictional examples; v0.3 adds optional expertise modules.*
 
 ## Why this exists
 
@@ -35,6 +37,7 @@ Expert Dataset Kit helps turn voluntarily selected examples into independently r
 | Privacy gate | Flag common sensitive patterns and allow manual redaction and review. |
 | Rights and evidence | Record explicit reviewer-declared rights, evidence type, and approval. Imported records cannot approve themselves. |
 | Export | Train and evaluation JSONL, plus a separate provenance review report. |
+| Expertise modules | Package an intended skill, human-authored instructions, prerequisites, evaluation criteria and reviewed examples into a portable JSON file. |
 | Holdout | Group-based deterministic split; exact duplicate removal; small-sample warnings. |
 
 The discovery assistant uses **explainable local rules**, not an LLM. It cannot establish expertise, correctness, market value, ownership, or independently verify evidence. It is designed to help a human ask better questions and decide what belongs in a dataset.
@@ -59,6 +62,8 @@ The discovery assistant uses **explainable local rules**, not an LLM. It cannot 
 3. Press **Try fictional examples** or import `examples/decision-traces.json`. The fictional ad-budget correction should rank ahead of the simple notebook question. Select a case and inspect the discovery signals.
 4. Answer the suggested questions. Put the actual approved action in **Correct response or action**; don't treat the chatbot's output as expert truth. Choose evidence and data rights, redact common identifiers, and personally review.
 5. Download `train.jsonl`, `eval.jsonl` (when independent groups permit it), and `review-report.json`.
+
+6. Optionally open **Package an expertise module** and describe the target skill, behavior/instructions, required tools/knowledge, and evaluation criteria. Review the instructions, then download a single `expertise-module.json` containing the approved training and evaluation examples and report.
 
 The server can be stopped with Ctrl+C. No source file is modified and no reviewed material is sent anywhere.
 
@@ -94,6 +99,12 @@ Quality is context-specific. A short, high-value decision may score low; a long 
 **Rights:** fictional, owner-reviewed.
 
 The training export contains the approved task/answer. The separate review report retains context about the correction, result, evidence and rights. The tool does not invent a measurement or automatically approve the example.
+
+## Expertise modules: portable skill packages
+
+Think of a module as an instructional package for a specialized agent. It combines curated demonstrations with the intended skill, preferred decision rules, prerequisites (such as tool access or maintained knowledge), and evaluation criteria. It is **not** instant model mastery, an executable agent, a model weight file, or a universal fine-tuning recipe.
+
+The exported JSON is model-agnostic. Use its training examples with a compatible trainer, keep evaluation examples held out, and apply the reviewed behavior instructions when configuring the resulting agent. Benchmark before and after. The package is private unless the owner explicitly shares it, and it grants no license. See [module specification](docs/expertise-module.md).
 
 ## Data formats
 
@@ -146,7 +157,7 @@ See [release notes](CHANGELOG.md), [architecture](docs/design.md), and [verifica
 
 ## Roadmap
 
-- **Now:** explicit local import, explainable discovery, guided review, gated export.
+- **Now:** explicit local import, explainable discovery, guided review, gated export, portable expertise modules.
 - **Next:** optional on-device model for semantic ranking and interview prompts, with a benchmark against the rule engine; no remote inference requirement.
 - **Later:** richer provenance manifests, dataset calibration and local evaluation adapters; opt-in interoperability for owner-approved licensing. The private workbench stays usable without a marketplace.
 

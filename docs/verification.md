@@ -11,3 +11,7 @@ GitHub Actions CI is not enabled for the initial release; run the included tests
 ## Version 0.2
 
 2026-12-31: 13/13 Node tests passed including new correction detection, signal ranking, context-sensitive prompts and export-gate preservation. Actual loopback Chrome UI: loaded fictional demo; search narrowed to inventory; two independent fictional approvals unlocked train/eval; editing rationale revoked approval and disabled eval; re-approval restored both. Both JSONL files downloaded and were independently checked as distinct valid one-row ChatML records. New fictional ad-budget example rendered 80/100 priority with five targeted follow-up prompts. Screenshot in README is from this synthetic browser test. No real chat records or customer data were used. CI is not configured; no claim of external security audit or training performance.
+
+## Version 0.3
+
+2026-12-31: 15/15 Node tests passed. Browser test: two synthetic cases approved, one held; module export disabled before separate instruction review; after filling the five fields and reviewing, actual module JSON downloaded. Independent filesystem readback verified schema, instructions, one train/one evaluation record, held-case exclusion and license_status not_granted. Editing instructions disabled export again. No real data or model training.

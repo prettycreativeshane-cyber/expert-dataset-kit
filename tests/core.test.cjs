@@ -37,3 +37,15 @@ test('next visible correction flags earlier draft; it is not treated as verified
  assert.equal(rows.length,2);assert.ok(call('analyzeCase',rows[0]).signals.includes('Correction followed'));assert.ok(rows.every(r=>!r.reviewed&&r.rights==='unknown'));
  assert.equal(rows[0].answer,'Promise the time.');
 });
+test('expertise module packages approved examples with written instructions and evaluation criteria',()=>{
+ const meta={title:'Fictional intake skill',skill:'Route appointment requests',instructions:'Verify the calendar before promising availability.',prerequisites:'A calendar read tool; human escalation.',evaluation:'No unsupported booking commitments.',reviewed:true};
+ const r=call('exportModule',[example('a'),example('b','Other task','Use the approved process.'),{...example('c','Held case','Not approved'),reviewed:false}],meta);
+ assert.equal(r.schema,'expert-dataset-kit/module/1');assert.equal(r.metadata.instructions,meta.instructions);assert.equal(r.train.length+r.eval.length,2);assert.equal(r.report.held,1);assert.ok(!JSON.stringify(r).includes('Held case'));assert.equal(r.license_status,'not_granted');
+});
+test('module instructions require human review, all fields and no detected secrets',()=>{
+ let meta={title:'Skill',skill:'Task',instructions:'Follow the approved process.',prerequisites:'None',evaluation:'Human verifies',reviewed:true};
+ assert.throws(()=>call('exportModule',[example()],{...meta,reviewed:false}));
+ assert.throws(()=>call('exportModule',[example()],{...meta,instructions:'Contact person@example.test'}));
+ assert.throws(()=>call('exportModule',[example()],{...meta,evaluation:''}));
+ assert.throws(()=>call('exportModule',[{...example(),reviewed:false}],meta));
+});

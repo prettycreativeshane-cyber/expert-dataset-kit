@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Export reviewed cases as a model-agnostic expertise module with skill description, behavior instructions, prerequisites and evaluation criteria.
+- Separate human review of instructions; edits revoke approval. License status explicitly not granted.
+- Added module specification and actual browser-download verification.
+
 ## 0.2.0
 
 - Local prioritization by corrections, decision rules, trade-offs, measurable outcomes and repeatable workflows.
