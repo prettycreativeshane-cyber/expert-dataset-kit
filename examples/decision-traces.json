@@ -1,0 +1,5 @@
+[
+  {"messages":[{"role":"user","content":"Our fictional workshop spent $300 on ads. Should we increase the budget?"},{"role":"assistant","content":"Increase spending if landing page clicks increased."},{"role":"user","content":"Correction: never optimize for clicks alone. Compare verified paid visits before and after."},{"role":"assistant","content":"Hold spend steady until attributable paid visits and margin cover the additional cost."}]},
+  {"messages":[{"role":"user","content":"What color is the sample notebook?"},{"role":"assistant","content":"Green."}]},
+  {"messages":[{"role":"user","content":"The fictional clinic has two calendar slots but an unverified provider schedule. What do we do?"},{"role":"assistant","content":"Verify provider availability before offering either time. If neither is confirmed, escalate to a human scheduler."}]}
+]

@@ -1,44 +1,155 @@
+<div align="center">
+
 # Expert Dataset Kit
 
-A small local-first tool for turning **expert work samples into reviewed training and evaluation cases**. Instead of cloning a personality, capture the decision, the correct action, the correction or rationale, and what happened afterward.
+**Turn your decisions into training data. Own the result.**
 
-## Start (no install)
+An offline workbench for discovering, reviewing, and exporting high-value examples of how experts make decisions.
 
-1. Download the repository as a ZIP or clone it.
-2. Unzip locally. Try opening `index.html` directly in a modern browser. If local file security prevents scripts, run `python3 -m http.server 4389 --bind 127.0.0.1` inside the unzipped folder and open `http://127.0.0.1:4389/`. This tested loopback-only route is offline-capable; it does not publish anything on the internet.
-3. Try the fictional examples, or select specific JSON / JSONL files you control.
-4. Review/edit each case, record its evidence and data rights, run optional heuristic redaction, inspect all content, and explicitly approve it.
-5. Download training JSONL, evaluation JSONL and a separate review report. Keep those private unless you have separate permission to share them.
+![Version](https://img.shields.io/badge/version-0.2.0-19261b)
+![License](https://img.shields.io/badge/license-MIT-19261b)
+![Runtime](https://img.shields.io/badge/runtime-vanilla_JS-19261b)
+![Privacy](https://img.shields.io/badge/privacy-local_only-19261b)
 
-The app is static HTML/CSS/JavaScript, under 100 KB of application source. No API, account, tracking, runtime model, external font, server or dependency install. Browser content security policy denies network requests; input files are read only after selection. The session is temporary memory: reload or close loses edits. Downloaded exports are separate files; the original sources are untouched. **Never commit your data or model weights to a public Git repository.**
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Data formats](#data-formats) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-## What can be imported?
+</div>
 
-- ChatGPT's official exported `conversations.json`, active visible user/assistant text branch. No system messages, hidden reasoning, private tool outputs, or attachments. A conversation export is a draft, not proof an answer was correct.
-- JSON or JSONL with `messages: [{"role":"user","content":"..."},{"role":"assistant","content":"..."}]`.
-- JSON or JSONL with `group`, `workflow`, `problem`, `answer`, optional `rationale` and `outcome`. See `examples/fictional-cases.jsonl`. Imported rights, evidence and review are intentionally reset to unknown/unverified/false.
-- Create cases directly using the guided form.
+![Screenshot of the local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
 
-Input capped at 30 MB, 10,000 generated cases and 20,000 characters per imported text field. Review import completeness; use smaller selected files for large exports. Unsupported formats fail closed.
+## Why this exists
 
-## Quality and privacy gates
+A conversation export is not a dataset. It contains repetitive requests, mistakes, revisions, and potentially confidential information. The valuable part is often what an expert decided, what they corrected, why it mattered, and what happened next.
 
-The review queue asks for a task, an expert-approved response/action, a rationale or correction, the actual outcome, evidence classification, right to use, and personal approval. The deterministic filter masks some common contact/credential/financial identifier patterns; it **does not guarantee de-identification**, detect every name/address/secret, or establish rights. The review report marks independently checked as *reviewer-declared*, not independently verified by software. Do not use client or patient material without explicit authorization and contractual/legal review. Provider terms may restrict training on exported model outputs; verify those rights before training.
+Expert Dataset Kit helps turn voluntarily selected examples into independently reviewable training and evaluation records. It is built for operators, independent professionals, researchers, and small teams who want to preserve specialized know-how without sending their work to another service.
 
-Cases sharing an independent source group stay together in a deterministic train/eval split; manually assign related scenarios to the same group, including across separate imports. Exact duplicates are removed. Similar examples may still leak across sets, so audit the split and keep a separately frozen holdout. Tiny datasets are not meaningful evaluation. JSONL uses ChatML-style `messages` (user prompt plus expert-approved answer); review report retains rationale/outcome/evidence/rights/split metadata separately. Individual trainers may need conversion. **This does not itself train or evaluate a model, verify evidence, price datasets, or create commercial licenses.**
+**Private by design:** no account, model API, telemetry, uploads, dependency install, or automatic background capture. The core application is static HTML, CSS, and JavaScript. The application does not request remote resources. Your browser's session memory is temporary; download reviewed exports explicitly before closing.
 
-## Develop and test
+## What you can do
+
+| Capability | What it does |
+| --- | --- |
+| Selective import | Import visible conversation pairs, ChatML, JSONL, or a manually entered case. |
+| Discover | Transparent local ranking surfaces potential corrections, decision rules, trade-offs, measurements, outcomes, and reusable workflows. |
+| Guided review | Context-sensitive questions about the decision, evidence, rights, missing outcome, and possible mistakes. |
+| Privacy gate | Flag common sensitive patterns and allow manual redaction and review. |
+| Rights and evidence | Record explicit reviewer-declared rights, evidence type, and approval. Imported records cannot approve themselves. |
+| Export | Train and evaluation JSONL, plus a separate provenance review report. |
+| Holdout | Group-based deterministic split; exact duplicate removal; small-sample warnings. |
+
+The discovery assistant uses **explainable local rules**, not an LLM. It cannot establish expertise, correctness, market value, ownership, or independently verify evidence. It is designed to help a human ask better questions and decide what belongs in a dataset.
+
+## Quick start
+
+1. [Download the source ZIP](https://github.com/prettycreativeshane-cyber/expert-dataset-kit/archive/refs/heads/main.zip) and unzip it, or clone:
+
+   ```sh
+   git clone https://github.com/prettycreativeshane-cyber/expert-dataset-kit.git
+   cd expert-dataset-kit
+   ```
+
+2. From the folder, run:
+
+   ```sh
+   python3 -m http.server 4389 --bind 127.0.0.1
+   ```
+
+   Open **http://127.0.0.1:4389/** in a modern browser. This serves the files to your own device only. Opening `index.html` directly may also work, depending on browser file-security settings; the loopback route is the tested path.
+
+3. Press **Try fictional examples** or import `examples/decision-traces.json`. The fictional ad-budget correction should rank ahead of the simple notebook question. Select a case and inspect the discovery signals.
+4. Answer the suggested questions. Put the actual approved action in **Correct response or action**; don't treat the chatbot's output as expert truth. Choose evidence and data rights, redact common identifiers, and personally review.
+5. Download `train.jsonl`, `eval.jsonl` (when independent groups permit it), and `review-report.json`.
+
+The server can be stopped with Ctrl+C. No source file is modified and no reviewed material is sent anywhere.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["User-selected work"] --> B["Visible text pairs / guided cases"]
+    B --> C["Local decision discovery"]
+    C --> D["Human correction and evidence"]
+    D --> E{"Rights, privacy and review gates"}
+    E -->|Hold| D
+    E -->|Approve| F["Grouped split + exact dedupe"]
+    F --> G["Training JSONL"]
+    F --> H["Evaluation JSONL"]
+    F --> I["Review report"]
+```
+
+### Discovery vs. approval
+
+Discovery assigns a capped heuristic priority score based on observable text signals. It identifies a later possible correction without replacing the earlier response or assuming the correction is factually right. Suggested follow-ups help the expert fill in the missing response, rationale, outcome, evidence, rights and review. Scores steer the review queue; they never decide export eligibility.
+
+Quality is context-specific. A short, high-value decision may score low; a long irrelevant conversation may score high. Inspect the source and calibrate your own process. See [the discovery rubric](docs/discovery.md) for exact signal weights and limitations.
+
+### Example: from trace to case
+
+**Raw trace (fictional):** "Should we increase ad spending?" → "Increase if clicks rise." → expert correction: "Never optimize for clicks alone."
+
+**Reviewed example:** "Compare verified paid visits and margins before increasing spend."
+**Rationale:** clicks are an intermediate signal, not collected revenue.
+**Outcome:** not observed; assess after a measured test.
+**Evidence:** fictional, reviewer-declared.
+**Rights:** fictional, owner-reviewed.
+
+The training export contains the approved task/answer. The separate review report retains context about the correction, result, evidence and rights. The tool does not invent a measurement or automatically approve the example.
+
+## Data formats
+
+Supported input:
+
+- ChatGPT `conversations.json`: active visible user/assistant text branch. No system messages, private reasoning, tool outputs, or attachments.
+- ChatML-style JSON or JSONL: `{"messages":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}]}`
+- Case JSON or JSONL: `group`, `workflow`, `problem`, `answer`, optional `rationale` and `outcome`.
+- Manual guided cases.
+
+See [fictional cases](examples/fictional-cases.jsonl) and [decision traces](examples/decision-traces.json). Input is capped at 30 MB per file, 10,000 generated cases per file, and 20,000 characters per imported field. Review completeness and use smaller batches to keep your browser responsive. All imported records start unreviewed with unknown rights and unverified evidence.
+
+**Training and evaluation output (illustrative):**
+
+```json
+{"messages":[{"role":"user","content":"What should inform an ad budget change?"},{"role":"assistant","content":"Compare verified paid visits and margins before increasing spend."}]}
+```
+
+Cases in the same independent source group stay together. Similar or overlapping cases may still leak across groups, especially when imported multiple times. Manually consolidate related source groups and maintain a frozen evaluation set. Trainer-specific format conversion may be necessary. For downstream training, see [dataset workflow](docs/dataset-workflow.md).
+
+## Privacy and limitations
+
+- The app's content security policy blocks network requests; no third-party scripts, fonts, model calls or tracking.
+- Only explicitly chosen files are read. Session content lives in browser memory; downloaded files stay on your own filesystem.
+- Pattern redaction covers some common identifiers. **It is not anonymization** and may miss names, contextual clues, trade secrets or sensitive information.
+- You must have rights to use the materials, including any third-party information, and verify relevant provider terms. Data rights and evidence are reviewer assertions, not legal or factual verification by the application.
+- No automatic collection, model training, independent fact verification, license creation, dataset valuation or resale. Do not commit private exports to GitHub.
+
+Read [SECURITY.md](SECURITY.md) for threat boundaries and safe handling.
+
+## Development
+
+Runtime: modern browser. Tests: Node.js with its built-in test runner.
 
 ```sh
 node --test tests/core.test.cjs
+node --check app.js
 ```
 
-Pure processing functions are in `core.js`, the offline interface in `index.html`, `app.js`, `style.css`.
+| File | Responsibility |
+| --- | --- |
+| `core.js` | Import, redaction, decision discovery, validation, split, export |
+| `app.js` | Local review queue, question prompts, file selection and downloads |
+| `index.html`, `style.css` | Offline workbench and responsive layout |
+| `examples/` | Fictional fixtures; no real personal or client data |
+| `tests/` | Reproducible correctness and privacy-gate unit tests |
+| `docs/` | Design, scoring rubric, downstream use, verification |
 
-## License
+See [release notes](CHANGELOG.md), [architecture](docs/design.md), and [verification](docs/verification.md). Local test coverage is not a security audit. Repository CI is not configured; run the documented checks locally.
 
-MIT for the generic code only. Your own data remains yours, subject to rights held by others. Never include personal, client, privileged, or proprietary material in bug reports or contributed fixtures. Only fictional cases are included here.
+## Roadmap
 
-## Planned directions
+- **Now:** explicit local import, explainable discovery, guided review, gated export.
+- **Next:** optional on-device model for semantic ranking and interview prompts, with a benchmark against the rule engine; no remote inference requirement.
+- **Later:** richer provenance manifests, dataset calibration and local evaluation adapters; opt-in interoperability for owner-approved licensing. The private workbench stays usable without a marketplace.
 
-Explicit opt-in adapters for more local trace formats, robust semantic privacy review with an optional **on-device** model, outcome/feedback-driven dataset quality, independent reproducible evaluation, and contributor-controlled provenance/permission manifests. No automatic telemetry or upload.
+## License and contributions
+
+MIT applies to this generic software, not to any personal or proprietary data you import. Contributors must use synthetic or properly licensed fixtures. See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
