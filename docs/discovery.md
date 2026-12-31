@@ -18,4 +18,4 @@ The question panel selects templates using the missing fields and observed signa
 
 Review the top examples and a random sample of low-ranked examples. Compare against your own quality rubric before training. If your domain or language uses different terms, adjust signals and test on fictional fixtures; the current text patterns target English.
 
-A future optional local-model adapter should produce suggestions only, never make network calls, move private files, silently edit examples or override export checks. Benchmark precision, recall and review time against this baseline.
+The optional experimental local-model companion produces advisory suggestions only and cannot override export checks. See [local review](local-model-review.md) for the benchmark and privacy boundaries. Real-model inference tests are pending.

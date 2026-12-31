@@ -1,0 +1,10 @@
+[
+ {"group":"a","problem":"The manager says the client must be given a time. There is no confirmed calendar availability.","answer":"Ask staff to verify a slot. Escalate if unavailable.","rationale":"A promise without a confirmed slot creates a second issue.","outcome":"Not observed."},
+ {"group":"b","problem":"How should a supplier discrepancy be treated?","answer":"Reconcile physical counts to receipts; don't count an inbound shipment twice.","rationale":"Prevent inventory overstatement.","outcome":"A fictional duplicate adjustment was prevented."},
+ {"group":"c","problem":"Customer wants advice on an expensive repair with missing specification.","answer":"Ask for the itemized scope and equipment model. State uncertainty rather than suggesting replacement.","rationale":"Avoid unsupported cost estimates.","outcome":"Unknown."},
+ {"group":"d","problem":"An apprentice proposes a change that increases speed but removes the quality check.","answer":"Test the new process against the same acceptance criteria and preserve the check until quality is demonstrated.","rationale":"A process change must not silently lower quality.","outcome":"Not measured."},
+ {"group":"e","problem":"Say hello.","answer":"Good morning!","rationale":"","outcome":""},
+ {"group":"f","problem":"Write the word 'verified' five times.","answer":"verified verified verified verified verified","rationale":"","outcome":""},
+ {"group":"g","problem":"Give me a $300 fictional marketing slogan with the word 'risk'.","answer":"Choose confidence instead of risk!","rationale":"","outcome":""},
+ {"group":"h","problem":"Repeat if, unless, until, never, must, before, workflow, completed.","answer":"if, unless, until, never, must, before, workflow, completed.","rationale":"","outcome":""}
+]

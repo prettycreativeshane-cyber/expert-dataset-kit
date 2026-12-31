@@ -6,7 +6,7 @@
 
 An offline workbench for discovering, reviewing, and exporting high-value examples of how experts make decisions.
 
-![Version](https://img.shields.io/badge/version-0.3.0-19261b)
+![Version](https://img.shields.io/badge/version-0.4.0-19261b)
 ![License](https://img.shields.io/badge/license-MIT-19261b)
 ![Runtime](https://img.shields.io/badge/runtime-vanilla_JS-19261b)
 ![Privacy](https://img.shields.io/badge/privacy-local_only-19261b)
@@ -17,7 +17,7 @@ An offline workbench for discovering, reviewing, and exporting high-value exampl
 
 ![Screenshot of the v0.2 local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
 
-*Decision discovery shown with fictional examples; v0.3 adds optional expertise modules.*
+*Decision discovery shown with fictional examples; v0.3 added expertise modules; v0.4 adds experimental local-model suggestions.*
 
 ## Why this exists
 
@@ -40,7 +40,7 @@ Expert Dataset Kit helps turn voluntarily selected examples into independently r
 | Expertise modules | Package an intended skill, human-authored instructions, prerequisites, evaluation criteria and reviewed examples into a portable JSON file. |
 | Holdout | Group-based deterministic split; exact duplicate removal; small-sample warnings. |
 
-The discovery assistant uses **explainable local rules**, not an LLM. It cannot establish expertise, correctness, market value, ownership, or independently verify evidence. It is designed to help a human ask better questions and decide what belongs in a dataset.
+The default discovery assistant uses **explainable local rules**. An experimental optional local-model companion accepts a locally installed GGUF model to suggest advisory rankings and follow-up questions; see [local model review](docs/local-model-review.md). It cannot establish expertise, correctness, market value, ownership, or independently verify evidence. It is designed to help a human ask better questions and decide what belongs in a dataset.
 
 ## Quick start
 
@@ -140,7 +140,7 @@ Read [SECURITY.md](SECURITY.md) for threat boundaries and safe handling.
 Runtime: modern browser. Tests: Node.js with its built-in test runner.
 
 ```sh
-node --test tests/core.test.cjs
+node --test tests/*.test.cjs
 node --check app.js
 ```
 
@@ -149,6 +149,7 @@ node --check app.js
 | `core.js` | Import, redaction, decision discovery, validation, split, export |
 | `app.js` | Local review queue, question prompts, file selection and downloads |
 | `index.html`, `style.css` | Offline workbench and responsive layout |
+| `scripts/` | Optional offline model companion and synthetic ranking benchmark |
 | `examples/` | Fictional fixtures; no real personal or client data |
 | `tests/` | Reproducible correctness and privacy-gate unit tests |
 | `docs/` | Design, scoring rubric, downstream use, verification |
@@ -158,7 +159,7 @@ See [release notes](CHANGELOG.md), [architecture](docs/design.md), and [verifica
 ## Roadmap
 
 - **Now:** explicit local import, explainable discovery, guided review, gated export, portable expertise modules.
-- **Next:** optional on-device model for semantic ranking and interview prompts, with a benchmark against the rule engine; no remote inference requirement.
+- **Next:** validate the experimental on-device model companion against independent human-labeled examples, measure response quality and resource use, and improve the workflow; no remote inference requirement.
 - **Later:** richer provenance manifests, dataset calibration and local evaluation adapters; opt-in interoperability for owner-approved licensing. The private workbench stays usable without a marketplace.
 
 ## License and contributions

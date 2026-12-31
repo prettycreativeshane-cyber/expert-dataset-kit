@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (experimental semantic reviewer)
+
+- Optional offline GGUF/llama.cpp review companion with bounded selected input, strict response validation and no case approval.
+- Private draft export, explicit model suggestion import, separate semantic priorities, stale-content matching and review gates.
+- Eight synthetic benchmark cases and precision-at-four baseline. Actual model inference benchmark pending.
+
 ## 0.3.0
 
 - Export reviewed cases as a model-agnostic expertise module with skill description, behavior instructions, prerequisites and evaluation criteria.

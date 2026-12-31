@@ -15,3 +15,7 @@ GitHub Actions CI is not enabled for the initial release; run the included tests
 ## Version 0.3
 
 2026-12-31: 15/15 Node tests passed. Browser test: two synthetic cases approved, one held; module export disabled before separate instruction review; after filling the five fields and reviewing, actual module JSON downloaded. Independent filesystem readback verified schema, instructions, one train/one evaluation record, held-case exclusion and license_status not_granted. Editing instructions disabled export again. No real data or model training.
+
+## Version 0.4
+
+2026-12-31: 22/22 automated tests pass, including mock local runtime entry with offline flag, constrained schema file, bounded temporary prompts, rejection of malformed output and no case mutations. Actual browser: synthetic suggestion file imported and rendered, scoring sort changed, training export remained disabled, editing case hid stale suggestion. Separate private draft only enabled after acknowledgement, actual JSON downloaded and independently checked (no approval/rights/evidence metadata). Eight fabricated benchmark cases, keyword baseline precision@4 = 0.50. Actual Bolt end-to-end inference and model accuracy remain unverified (local machine already using about 13 GB swap). No private data published.

@@ -62,5 +62,22 @@ function exportModule(cases,meta={}){
  const metadata=Object.fromEntries(moduleFields.map(f=>[f,str(meta[f])]));
  return {schema:'expert-dataset-kit/module/1',metadata,license_status:'not_granted',train:lines(x.train),eval:lines(x.eval),report:x.summary,notes:['Model-agnostic data package, not executable training code. Review compatibility, usage rights and independent holdout before training.','This export grants no license or marketplace authorization.']};
 }
-return {newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases,exportModule};
+// Stable matching token, NOT a cryptographic identity or security control.
+function caseKey(c){const data=JSON.stringify(['problem','answer','rationale','outcome'].map(f=>str(c[f])));let h=2166136261;for(let i=0;i<data.length;i++)h=Math.imul(h^data.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,'0')+'-'+data.length;}
+function importSuggestions(text){
+ if(typeof text!=='string'||text.length>200000)throw Error('Suggestion file too large.');
+ let j;try{j=JSON.parse(text)}catch{throw Error('Invalid suggestion JSON.')}
+ if(j?.schema!=='expert-dataset-kit/semantic-suggestions/1'||!Array.isArray(j.suggestions)||j.suggestions.length<1||j.suggestions.length>8)throw Error('Unsupported suggestion file.');
+ const seen=new Set();
+ return j.suggestions.map(r=>{
+   if(!r||!/^([a-f0-9]{8})-\d+$/.test(r.key)||seen.has(r.key)||!Number.isInteger(r.priority)||r.priority<0||r.priority>100||typeof r.reason!=='string'||!r.reason.trim()||r.reason.length>500||!Array.isArray(r.questions)||r.questions.length<1||r.questions.length>2||r.questions.some(q=>typeof q!=='string'||!q.trim()||q.length>500))throw Error('Malformed or duplicate suggestion.');
+   seen.add(r.key);
+   return {key:r.key,priority:r.priority,reason:redact(r.reason).text,questions:r.questions.map(q=>redact(q).text)};
+ });
+}
+function exportReviewCase(c){if(!c||!str(c.problem)||!str(c.answer))throw Error('Select a case with a problem and answer.');
+ const result=Object.fromEntries(['problem','answer','rationale','outcome'].map(f=>[f,str(c[f])]));
+ if(Object.values(result).some(x=>redact(x).count))throw Error('Detected sensitive patterns remain. Redact and manually review first.');
+ return {group:'review-only',workflow:'Selected review case',...result};}
+return {newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases,exportModule,caseKey,importSuggestions,exportReviewCase};
 });
