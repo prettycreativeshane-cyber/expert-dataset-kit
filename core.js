@@ -1,0 +1,30 @@
+/* Local-only data processing; no network, dependencies, storage or DOM. */
+(function(root,factory){const api=factory(); if(typeof module==='object'&&module.exports)module.exports=api;else root.ExpertKit=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const fields=['workflow','problem','answer','rationale','outcome'];
+const limit=20000;
+const str=x=>typeof x==='string'?x.trim().slice(0,limit):'';
+const norm=x=>str(x).replace(/\s+/g,' ').toLowerCase();
+const patterns=[
+ ['PRIVATE_KEY',/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gi],
+ ['SECRET',/\b(?:sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9_]{15,}|github_pat_[A-Za-z0-9_]{15,}|AKIA[A-Z0-9]{16})\b/g],
+ ['SECRET',/\b(?:api[_ -]?key|password|token|secret|authorization)\s*[:=]\s*(?:bearer\s+)?[^\s,;]{5,}/gi],
+ ['EMAIL',/\b[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
+ ['CARD_OR_ID',/\b(?:\d[ -]?){13,19}\b/g],
+ ['PHONE',/(?:\+?1[ .-]?)?(?:\(\d{3}\)|\b\d{3})[ .-]?\d{3}[ .-]?\d{4}\b/g],
+ ['SSN',/\b\d{3}-\d{2}-\d{4}\b/g],
+ ['IP',/\b(?:\d{1,3}\.){3}\d{1,3}\b/g],
+ ['PATH',/(?:\/Users\/|\/home\/)[^\s/]+\/[^\s]+/g],
+ ['URL',/https?:\/\/[^\s<>"']+/gi],
+];
+function redact(value){let text=str(value),count=0,types={};for(const [label,re] of patterns){text=text.replace(re,()=>{count++;types[label]=(types[label]||0)+1;return '['+label+']';});}return {text,count,types};}
+function newDraft(record={},group='manual-1'){return {group:str(group)||'manual-1',workflow:str(record.workflow)||'Uncategorized',problem:str(record.problem),answer:str(record.answer),rationale:str(record.rationale),outcome:str(record.outcome),evidence:'unverified',rights:'unknown',reviewed:false};}
+function isVisible(m){return m&&['user','assistant'].includes(m.author?.role)&&!m.metadata?.is_visually_hidden_from_conversation&&(!m.recipient||m.recipient==='all')&&(!m.channel||m.channel==='final')&&m.content?.content_type!=='thoughts'&&m.content?.content_type!=='reasoning_recap';}
+function activeBranch(c,group){if(!c.mapping||!c.current_node)return [];let seen=new Set(),arr=[],id=c.current_node;while(id&&c.mapping[id]&&!seen.has(id)&&seen.size<100000){seen.add(id);const n=c.mapping[id];if(isVisible(n.message)){let content=n.message.content;let txt=Array.isArray(content?.parts)?content.parts.filter(p=>typeof p==='string').join('\n'):'';if(str(txt))arr.push({role:n.message.author.role,text:str(txt)});}id=n.parent;}if(id)throw Error('Incomplete or cyclic conversation branch');arr.reverse();return pairs(arr,group);}
+function pairs(messages,group){let out=[],prompt='';for(const m of messages){if(m.role==='user'){prompt=m.text;}else if(m.role==='assistant'&&prompt&&m.text){out.push(newDraft({problem:prompt,answer:m.text},group));prompt='';}}return out;}
+function importRecords(text){if(typeof text!=='string'||text.length>30_000_000)throw Error('Select text/JSON under 30 MB');let parsed;try{parsed=JSON.parse(text);}catch{try{parsed=text.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x));}catch{throw Error('Invalid JSON or JSONL');}}let list=Array.isArray(parsed)?parsed:[parsed];let rows=[];for(let i=0;i<list.length;i++){let c=list[i];if(!c||typeof c!=='object')throw Error('Unsupported record');let group='source-'+(i+1);if(c.mapping&&c.current_node){rows.push(...activeBranch(c,group));}else if(Array.isArray(c.messages)){let m=c.messages.filter(v=>v&&['user','assistant'].includes(v.role)&&typeof v.content==='string'&&(!v.channel||v.channel==='final')).map(v=>({role:v.role,text:str(v.content)}));rows.push(...pairs(m,group));}else if(typeof c.problem==='string'&&typeof c.answer==='string'){rows.push(newDraft(c,str(c.group)||group));}else throw Error('Unsupported record; use a ChatGPT export, messages array or documented case format');if(rows.length>10000)throw Error('Too many examples; split input into batches');}if(!rows.length)throw Error('No visible user/assistant text pairs');return rows;}
+function validate(c){let errors=[];for(const f of fields)if(!str(c[f]))errors.push('Missing '+f);if(fields.some(f=>typeof c[f]!=='string'||c[f].length>limit)||typeof c.group!=='string'||!c.group.trim()||c.group.length>200)errors.push('Invalid field or grouping');if(!['owned','permission','synthetic'].includes(c.rights))errors.push('Confirm rights to use the example');if(!['verified','self-reported','synthetic'].includes(c.evidence))errors.push('Label outcome evidence');if(c.reviewed!==true)errors.push('Human review required');if([...fields,'group'].some(f=>redact(c[f]).count))errors.push('Sensitive patterns remain; redact or edit');return {ok:!errors.length,errors};}
+function splitCases(cases){let rows=[],seen=new Set(),warnings=[];for(const c of cases){if(!validate(c).ok)continue;let key=norm(c.problem)+'\u0000'+norm(c.answer);if(seen.has(key))continue;seen.add(key);rows.push(c);}let groups=[...new Set(rows.map(c=>c.group))].sort();let hold=groups.length>1?new Set(groups.slice(-Math.max(1,Math.round(groups.length*.2)))):new Set();if(groups.length<2)warnings.push('At least two independent source groups are required for a holdout.');if(groups.length<5)warnings.push('Small holdout: not reliable evidence of generalization.');return {train:rows.filter(c=>!hold.has(c.group)),eval:rows.filter(c=>hold.has(c.group)),warnings};}
+function exportDataset(cases){let safe=cases.filter(c=>validate(c).ok),s=splitCases(safe);const toLine=c=>JSON.stringify({messages:[{role:'user',content:str(c.problem)},{role:'assistant',content:str(c.answer)}]});const toJSONL=rows=>rows.map(toLine).join('\n')+(rows.length?'\n':'');let train=s.train.length,ev=s.eval.length;const details=(rows,split)=>rows.map(c=>({split,group:str(c.group),workflow:str(c.workflow),rationale:str(c.rationale),outcome:str(c.outcome),evidence:c.evidence,rights:c.rights}));return {train:toJSONL(s.train),eval:toJSONL(s.eval),summary:{schema:'expert-dataset-kit/1',exported:train+ev,train,eval:ev,held:cases.length-safe.length,duplicates:safe.length-train-ev,warnings:s.warnings,provenance:[...details(s.train,'train'),...details(s.eval,'eval')]}};}
+return {newDraft,redact,importRecords,validate,splitCases,exportDataset};
+});

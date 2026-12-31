@@ -1,0 +1,2 @@
+# Security and privacy
+Do not include any private data or secrets in an issue or pull request. Use a fictional reproduction. The app intentionally has no telemetry or remote integrations. File selection does not authorize training, resale, or uploading. Regex-based redaction is incomplete; manually review each field and derived model before sharing. Keep the browser, operating system, and device secured. Exported files are not encrypted by this tool; store them according to your obligations.

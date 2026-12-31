@@ -1,0 +1,33 @@
+'use strict';
+(function(){
+const K=window.ExpertKit,$=s=>document.getElementById(s);
+const edit=['workflow','group','problem','answer','rationale','outcome','evidence','rights'];
+let cases=[],selected=-1,importCounter=0,manualCounter=0;
+const demo=[
+{group:'demo-intake',workflow:'Intake routing',problem:'A customer requests a new appointment, but we have no confirmed availability.',answer:'Check the actual calendar before promising a time; offer a confirmed slot or tell the customer a teammate will follow up.',rationale:'Avoid making commitments based on a stale schedule.',outcome:'Fictional scenario: appointment is offered only after verified availability.'},
+{group:'demo-quotes',workflow:'Quote review',problem:'A customer asks whether a repair quote is fair, but the model and scope are missing.',answer:'Ask for equipment type, scope, location and itemized price. Explain what cannot be assessed yet.',rationale:'Avoid unsupported cost estimates.',outcome:'Fictional scenario: missing information requested; no purchase recommendation issued.'},
+{group:'demo-inventory',workflow:'Inventory',problem:'The store report shows a discrepancy between the inventory count and a shipment.',answer:'Compare the stock receipt, shipment and physical count before adjusting inventory.',rationale:'Prevent a duplicate adjustment.',outcome:'Fictional scenario: adjustment held until reconciled.'}];
+function showStatus(text){$('status').textContent=text;}
+function choose(index){selected=index;render();}
+function good(c){return K.validate(c).ok;}
+function render(){let approved=cases.filter(good),split=K.splitCases(approved);$('count').textContent=cases.length;$('ready').textContent=approved.length;$('hold').textContent=cases.length-approved.length;$('groups').textContent=new Set(approved.map(c=>c.group)).size;$('trainN').textContent=split.train.length;$('evalN').textContent=split.eval.length;$('warnings').textContent=split.warnings.join(' ');$('train').disabled=!split.train.length;$('eval').disabled=!split.eval.length;$('report').disabled=!approved.length;
+ const l=$('caseList');l.replaceChildren();cases.forEach((c,i)=>{let li=document.createElement('li'),button=document.createElement('button');button.textContent=(good(c)?'✓ ':'○ ')+(c.workflow||'Untitled')+' — '+(c.problem||'New case').slice(0,65);if(i===selected)button.className='active';button.addEventListener('click',()=>choose(i));li.append(button);l.append(li);});
+ const c=cases[selected];$('empty').hidden=!!c;$('caseForm').hidden=!c;$('badge').textContent=c?(good(c)?'Approved':'Review needed'):'No case selected';
+ if(c){for(const k of edit)$(k).value=c[k]||'';$('reviewed').checked=c.reviewed===true;$('validation').textContent=good(c)?'Ready for local export.':K.validate(c).errors.join(' · ');}
+}
+function updateStats(){let focus=document.activeElement,id=focus?.id,start=focus?.selectionStart,end=focus?.selectionEnd;render();if(id&&edit.includes(id)){let el=$(id);el.focus();if(typeof start==='number'&&typeof el.setSelectionRange==='function')try{el.setSelectionRange(start,end)}catch{}}}
+for(const k of edit)$(k).addEventListener('input',()=>{let c=cases[selected];if(!c)return;c[k]=$(k).value;c.reviewed=false;updateStats()});
+$('reviewed').addEventListener('change',()=>{if(cases[selected]){cases[selected].reviewed=$('reviewed').checked;render();}});
+$('new').addEventListener('click',()=>{cases.push(K.newDraft({},'manual-'+(++manualCounter)));choose(cases.length-1);$('workflow').focus()});
+$('caseForm').addEventListener('submit',e=>e.preventDefault());
+$('demo').addEventListener('click',()=>{const batch=++importCounter;for(const d of demo){let r=K.newDraft(d,'demo-'+batch+'-'+d.group);r.evidence='synthetic';r.rights='synthetic';cases.push(r);}choose(cases.length-demo.length);showStatus('Three fictional cases loaded. Review before exporting.');});
+$('import').addEventListener('change',async()=>{let files=Array.from($('import').files),added=0,errors=[];for(const f of files){try{if(f.size>30_000_000)throw Error('File exceeds the 30 MB limit');let records=K.importRecords(await f.text()),batch=++importCounter;for(const r of records){r.group=('batch-'+batch+'-'+r.group).slice(0,200);cases.push(r);added++;}}catch(e){errors.push(e.message);}}$('import').value='';if(added)choose(cases.length-added);else render();showStatus(added+' cases added. '+errors.join(' '));});
+$('redact').addEventListener('click',()=>{let c=cases[selected];if(!c)return;let n=0;for(const k of ['workflow','group','problem','answer','rationale','outcome']){let r=K.redact(c[k]);c[k]=r.text;n+=r.count;}c.reviewed=false;render();showStatus(n+' detected patterns replaced. Manually review all context before approval.');});
+$('remove').addEventListener('click',()=>{if(selected<0)return;cases.splice(selected,1);choose(Math.min(selected,cases.length-1));showStatus('Case removed from this session. Source file untouched.');});
+$('clear').addEventListener('click',()=>{if(!cases.length||window.confirm('Clear every case from this temporary session? Downloaded files and original source files are unaffected.')){cases=[];choose(-1);showStatus('Session cleared.');}});
+function download(value,name,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([value],{type}));a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},1000);showStatus('Prepared '+name+' locally. Review your downloads.');}
+$('train').addEventListener('click',()=>{let x=K.exportDataset(cases);if(x.summary.train)download(x.train,'train.jsonl','application/x-ndjson');});
+$('eval').addEventListener('click',()=>{let x=K.exportDataset(cases);if(x.summary.eval)download(x.eval,'eval.jsonl','application/x-ndjson');});
+$('report').addEventListener('click',()=>{let x=K.exportDataset(cases);if(x.summary.exported)download(JSON.stringify(x.summary,null,2),'review-report.json','application/json');});
+render();
+})();
