@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Hold competing answers to identical and some similar tasks across imports, including previously approved cases.
+- Show source dates and possible later corrections, require a reviewer resolution, or exclude superseded/uncertain cases locally.
+- Prevent exact duplicate bridges between source groups from separating related cases across training and evaluation.
+- Add fictional contradiction fixture and browser verification.
+
 ## 0.4.0 (experimental semantic reviewer)
 
 - Optional offline GGUF/llama.cpp review companion with bounded selected input, strict response validation and no case approval.

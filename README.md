@@ -6,7 +6,7 @@
 
 An offline workbench for discovering, reviewing, and exporting high-value examples of how experts make decisions.
 
-![Version](https://img.shields.io/badge/version-0.4.0-19261b)
+![Version](https://img.shields.io/badge/version-0.5.0-19261b)
 ![License](https://img.shields.io/badge/license-MIT-19261b)
 ![Runtime](https://img.shields.io/badge/runtime-vanilla_JS-19261b)
 ![Privacy](https://img.shields.io/badge/privacy-local_only-19261b)
@@ -17,7 +17,7 @@ An offline workbench for discovering, reviewing, and exporting high-value exampl
 
 ![Screenshot of the v0.2 local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
 
-*Decision discovery shown with fictional examples; v0.3 added expertise modules; v0.4 adds experimental local-model suggestions.*
+*Decision discovery shown with fictional examples; v0.3 added expertise modules; v0.4 added experimental local-model suggestions; v0.5 adds contradiction safeguards.*
 
 ## Why this exists
 
@@ -35,6 +35,7 @@ Expert Dataset Kit helps turn voluntarily selected examples into independently r
 | Discover | Transparent local ranking surfaces potential corrections, decision rules, trade-offs, measurements, outcomes, and reusable workflows. |
 | Guided review | Context-sensitive questions about the decision, evidence, rights, missing outcome, and possible mistakes. |
 | Privacy gate | Flag common sensitive patterns and allow manual redaction and review. |
+| Contradictions | Hold competing answers, compare source dates and later corrections, retain excluded history locally. |
 | Rights and evidence | Record explicit reviewer-declared rights, evidence type, and approval. Imported records cannot approve themselves. |
 | Export | Train and evaluation JSONL, plus a separate provenance review report. |
 | Expertise modules | Package an intended skill, human-authored instructions, prerequisites, evaluation criteria and reviewed examples into a portable JSON file. |
@@ -88,6 +89,10 @@ Discovery assigns a capped heuristic priority score based on observable text sig
 
 Quality is context-specific. A short, high-value decision may score low; a long irrelevant conversation may score high. Inspect the source and calibrate your own process. See [the discovery rubric](docs/discovery.md) for exact signal weights and limitations.
 
+### Resolve incompatible claims before training
+
+Potentially contradictory active cases are held out of every training, evaluation and module export. Review the dates, compare the claims, and verify the policy; explicitly exclude superseded cases or make differing contexts clear. Newer is not automatically correct. The [contradiction review guide](docs/contradiction-review.md) explains detection limits and the process.
+
 ### Example: from trace to case
 
 **Raw trace (fictional):** "Should we increase ad spending?" → "Increase if clicks rise." → expert correction: "Never optimize for clicks alone."
@@ -123,7 +128,7 @@ See [fictional cases](examples/fictional-cases.jsonl) and [decision traces](exam
 {"messages":[{"role":"user","content":"What should inform an ad budget change?"},{"role":"assistant","content":"Compare verified paid visits and margins before increasing spend."}]}
 ```
 
-Cases in the same independent source group stay together. Similar or overlapping cases may still leak across groups, especially when imported multiple times. Manually consolidate related source groups and maintain a frozen evaluation set. Trainer-specific format conversion may be necessary. For downstream training, see [dataset workflow](docs/dataset-workflow.md).
+Cases in the same independent source group stay together, including groups bridged by exact duplicates. Similar or overlapping cases may still leak across groups, especially when imported multiple times. Manually consolidate related source groups and maintain a frozen evaluation set. Trainer-specific format conversion may be necessary. For downstream training, see [dataset workflow](docs/dataset-workflow.md).
 
 ## Privacy and limitations
 

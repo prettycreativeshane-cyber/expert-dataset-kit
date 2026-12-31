@@ -19,3 +19,7 @@ GitHub Actions CI is not enabled for the initial release; run the included tests
 ## Version 0.4
 
 2026-12-31: 22/22 automated tests pass, including mock local runtime entry with offline flag, constrained schema file, bounded temporary prompts, rejection of malformed output and no case mutations. Actual browser: synthetic suggestion file imported and rendered, scoring sort changed, training export remained disabled, editing case hid stale suggestion. Separate private draft only enabled after acknowledgement, actual JSON downloaded and independently checked (no approval/rights/evidence metadata). Eight fabricated benchmark cases, keyword baseline precision@4 = 0.50. Actual Bolt end-to-end inference and model accuracy remain unverified (local machine already using about 13 GB swap). No private data published.
+
+## Version 0.5
+
+2026-12-31: 31/31 automated tests pass. Chrome imported two contradictory fictional date-tagged policy cases. Approving either or both did not enable training download. Explicitly excluding the superseded fictional old policy made only the remaining approved annual case exportable; actual downloaded JSONL independently verified, no monthly answer. Restoring the old case re-held both. Source dates displayed, no automatic truth selection. Tests cover later correction resolution, conflict hold in module export, imported state reset, similar-question numeric contradictions, group-bridge dedupe and distinct contexts. Detection is heuristic and incomplete. No real data.

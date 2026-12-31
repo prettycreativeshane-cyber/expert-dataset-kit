@@ -1,0 +1,4 @@
+[
+ {"group":"fictional-old-policy","sourceDate":"2025-01-01","workflow":"Membership","problem":"What is the current membership billing policy?","answer":"Charge $10 per month.","rationale":"Original fictional policy.","outcome":"Not measured."},
+ {"group":"fictional-new-policy","sourceDate":"2026-01-01","workflow":"Membership","problem":"What is the current membership billing policy?","answer":"Charge $10 per year.","rationale":"Updated fictional policy; confirm effective date.","outcome":"Not measured."}
+]
