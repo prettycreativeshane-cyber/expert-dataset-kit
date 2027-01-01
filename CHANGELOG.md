@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Keep stop conditions, verification steps, open questions and changed-fact exercises in review reports.
+- Add an inspection-only envelope, a dedicated queue filter and a fictional example. The restriction applies to dataset exports, module contents and the local-model companion.
+- Hold declared source conflicts for human resolution even when no competing example is present in the import.
+
 ## 0.5.0
 
 - Hold competing answers to identical and some similar tasks across imports, including previously approved cases.

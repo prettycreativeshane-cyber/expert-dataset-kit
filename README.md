@@ -6,7 +6,7 @@
 
 An offline workbench for discovering, reviewing, and exporting high-value examples of how experts make decisions.
 
-![Version](https://img.shields.io/badge/version-0.5.0-19261b)
+![Version](https://img.shields.io/badge/version-0.6.0-19261b)
 ![License](https://img.shields.io/badge/license-MIT-19261b)
 ![Runtime](https://img.shields.io/badge/runtime-vanilla_JS-19261b)
 ![Privacy](https://img.shields.io/badge/privacy-local_only-19261b)
@@ -17,7 +17,7 @@ An offline workbench for discovering, reviewing, and exporting high-value exampl
 
 ![Screenshot of the v0.2 local decision-discovery workbench with synthetic examples](docs/workbench-demo.jpg)
 
-*Decision discovery shown with fictional examples; v0.3 added expertise modules; v0.4 added experimental local-model suggestions; v0.5 adds contradiction safeguards.*
+*Decision discovery shown with fictional examples; v0.3 added expertise modules; v0.4 added experimental local-model suggestions; v0.5 added contradiction safeguards. Version 0.6 keeps decision boundaries and review-only restrictions with imported cases.*
 
 ## Why this exists
 
@@ -33,6 +33,7 @@ Expert Dataset Kit helps turn voluntarily selected examples into independently r
 | --- | --- |
 | Selective import | Import visible conversation pairs, ChatML, JSONL, or a manually entered case. |
 | Discover | Transparent local ranking surfaces potential corrections, decision rules, trade-offs, measurements, outcomes, and reusable workflows. |
+| Decision boundaries | Record when to stop, what to verify, what remains unknown and how one changed fact affects the response. |
 | Guided review | Context-sensitive questions about the decision, evidence, rights, missing outcome, and possible mistakes. |
 | Privacy gate | Flag common sensitive patterns and allow manual redaction and review. |
 | Contradictions | Hold competing answers, compare source dates and later corrections, retain excluded history locally. |
@@ -118,7 +119,8 @@ Supported input:
 - ChatGPT `conversations.json`: active visible user/assistant text branch. No system messages, private reasoning, tool outputs, or attachments.
 - ChatML-style JSON or JSONL: `{"messages":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}]}`
 - Case JSON or JSONL: `group`, `workflow`, `problem`, `answer`, optional `rationale` and `outcome`.
-- Manual guided cases.
+- [Review-only JSON or JSONL](docs/decision-context.md) for inspection without export. Try the [fictional print job](examples/review-only.json). The outer envelope carries the restriction. Keep it intact.
+- Manual guided cases. Expand **Decision boundaries and evidence** to add supporting context.
 
 See [fictional cases](examples/fictional-cases.jsonl) and [decision traces](examples/decision-traces.json). Input is capped at 30 MB per file, 10,000 generated cases per file, and 20,000 characters per imported field. Review completeness and use smaller batches to keep your browser responsive. All imported records start unreviewed with unknown rights and unverified evidence.
 

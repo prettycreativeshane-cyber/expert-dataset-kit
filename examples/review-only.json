@@ -1,0 +1,18 @@
+{
+  "schema": "expert-dataset-kit/review/1",
+  "sourceConflict": "The job ticket and the signed proof name different revisions.",
+  "case": {
+    "group": "fictional-print-job",
+    "workflow": "Print approval",
+    "problem": "The customer signed revision 2. A designer just uploaded revision 3. Which file can go to press?",
+    "answer": "Pause production and ask the authorized reviewer to confirm the exact version.",
+    "rationale": "An approval applies to the proof that was actually reviewed.",
+    "outcome": "Fictional exercise. No observed shipment.",
+    "stopWhen": "Stop if the signature and file version disagree.",
+    "verifyWith": "Match the approved revision to the press ticket.",
+    "unknowns": "Whether the revised proof was approved elsewhere.",
+    "expertQuestion": "Who may sign off after an artwork change?",
+    "changedFact": "An approval for revision 3 arrives.",
+    "changedResponse": "Confirm the approval covers the same stock and quantity."
+  }
+}

@@ -19,13 +19,94 @@ const patterns=[
  ['URL',/https?:\/\/[^\s<>"']+/gi],
 ];
 function redact(value){let text=str(value),count=0,types={};for(const [label,re] of patterns){text=text.replace(re,()=>{count++;types[label]=(types[label]||0)+1;return '['+label+']';});}return {text,count,types};}
-function newDraft(record={},group='manual-1'){return {group:str(group)||'manual-1',workflow:str(record.workflow)||'Uncategorized',problem:str(record.problem),answer:str(record.answer),rationale:str(record.rationale),outcome:str(record.outcome),sourceDate:dateOnly(record.sourceDate),evidence:'unverified',rights:'unknown',reviewed:false};}
+// Decision boundaries belong in the human review report, never in model messages.
+const decisionFields=Object.freeze(['stopWhen','verifyWith','unknowns','expertQuestion','changedFact','changedResponse']);
+const privateFields=[...fields,'group',...decisionFields];
+function context(record){
+ const result={};
+ for(const key of decisionFields){
+   if(record[key]===undefined)continue;
+   if(typeof record[key]!=='string'||record[key].length>limit)throw Error('Invalid decision field: '+key);
+   if(str(record[key]))result[key]=str(record[key]);
+ }
+ return result;
+}
+function newDraft(record={},group='manual-1'){
+ if(record.reviewOnly!==undefined&&typeof record.reviewOnly!=='boolean')throw Error('Invalid reviewOnly flag');
+ const draft={group:str(group)||'manual-1',workflow:str(record.workflow)||'Uncategorized',
+   problem:str(record.problem),answer:str(record.answer),rationale:str(record.rationale),
+   outcome:str(record.outcome),sourceDate:dateOnly(record.sourceDate),...context(record),
+   evidence:'unverified',rights:'unknown',reviewed:false};
+ if(record.reviewOnly===true)draft.reviewOnly=true;
+ if(record.sourceConflict!==undefined){
+   if(typeof record.sourceConflict!=='string'||record.sourceConflict.length>limit)throw Error('Invalid source conflict');
+   if(str(record.sourceConflict)){
+     draft.correctionFollowed=true;
+     draft.correctionText=str(record.sourceConflict);
+     draft.sourceConflict=true;
+   }
+ }
+ return draft;
+}
 function isVisible(m){return m&&['user','assistant'].includes(m.author?.role)&&!m.metadata?.is_visually_hidden_from_conversation&&(!m.recipient||m.recipient==='all')&&(!m.channel||m.channel==='final')&&m.content?.content_type!=='thoughts'&&m.content?.content_type!=='reasoning_recap';}
 function activeBranch(c,group){if(!c.mapping||!c.current_node)return [];let seen=new Set(),arr=[],id=c.current_node;while(id&&c.mapping[id]&&!seen.has(id)&&seen.size<100000){seen.add(id);const n=c.mapping[id];if(isVisible(n.message)){let content=n.message.content;let txt=Array.isArray(content?.parts)?content.parts.filter(p=>typeof p==='string').join('\n'):'';if(str(txt))arr.push({role:n.message.author.role,text:str(txt),sourceDate:dateOnly(n.message.create_time)});}id=n.parent;}if(id)throw Error('Incomplete or cyclic conversation branch');arr.reverse();return pairs(arr,group);}
 const correction=/\b(?:actually|correction|incorrect|wrong|not (?:right|correct)|instead|should have|don't|do not|never|please fix|you missed)\b/i;
 function pairs(messages,group){let out=[],prompt='';for(const m of messages){if(m.role==='user'){if(out.length&&correction.test(m.text)){out[out.length-1].correctionFollowed=true;out[out.length-1].correctionText=str(m.text).slice(0,1200);}prompt=m.text;}else if(m.role==='assistant'&&prompt&&m.text){out.push(newDraft({problem:prompt,answer:m.text,sourceDate:m.sourceDate},group));prompt='';}}return out;}
-function importRecords(text){if(typeof text!=='string'||text.length>30_000_000)throw Error('Select text/JSON under 30 MB');let parsed;try{parsed=JSON.parse(text);}catch{try{parsed=text.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x));}catch{throw Error('Invalid JSON or JSONL');}}let list=Array.isArray(parsed)?parsed:[parsed];let rows=[];for(let i=0;i<list.length;i++){let c=list[i];if(!c||typeof c!=='object')throw Error('Unsupported record');let group='source-'+(i+1);if(c.mapping&&c.current_node){rows.push(...activeBranch(c,group));}else if(Array.isArray(c.messages)){let m=c.messages.filter(v=>v&&['user','assistant'].includes(v.role)&&typeof v.content==='string'&&(!v.channel||v.channel==='final')).map(v=>({role:v.role,text:str(v.content),sourceDate:dateOnly(v.create_time??v.sourceDate)}));rows.push(...pairs(m,group));}else if(typeof c.problem==='string'&&typeof c.answer==='string'){rows.push(newDraft(c,str(c.group)||group));}else throw Error('Unsupported record; use a ChatGPT export, messages array or documented case format');if(rows.length>10000)throw Error('Too many examples; split input into batches');}if(!rows.length)throw Error('No visible user/assistant text pairs');return rows;}
-function validate(c){let errors=[];if(c.excluded===true)errors.push('Excluded from export');if(c.sourceDate&&!dateOnly(c.sourceDate))errors.push('Invalid source date');if(c.correctionResolved===true&&(!str(c.resolutionNote)||redact(c.resolutionNote).count||typeof c.resolutionNote!=='string'||c.resolutionNote.length>2000))errors.push('Resolution note must be safe and complete');if(c.correctionFollowed===true&&(c.correctionResolved!==true||!str(c.resolutionNote)||redact(c.resolutionNote).count))errors.push('Resolve possible later correction with safe reviewer note');for(const f of fields)if(!str(c[f]))errors.push('Missing '+f);if(fields.some(f=>typeof c[f]!=='string'||c[f].length>limit)||typeof c.group!=='string'||!c.group.trim()||c.group.length>200)errors.push('Invalid field or grouping');if(!['owned','permission','synthetic'].includes(c.rights))errors.push('Confirm rights to use the example');if(!['verified','self-reported','synthetic'].includes(c.evidence))errors.push('Label outcome evidence');if(c.reviewed!==true)errors.push('Human review required');if([...fields,'group'].some(f=>redact(c[f]).count))errors.push('Sensitive patterns remain; redact or edit');return {ok:!errors.length,errors};}
+function importRecords(text){
+ if(typeof text!=='string'||text.length>30_000_000)throw Error('Select text/JSON under 30 MB');
+ let parsed;
+ try{parsed=JSON.parse(text);}catch{
+   try{parsed=text.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x));}
+   catch{throw Error('Invalid JSON or JSONL');}
+ }
+ const list=Array.isArray(parsed)?parsed:[parsed],rows=[];
+ for(let i=0;i<list.length;i++){
+   const c=list[i],group='source-'+(i+1);
+   if(!c||typeof c!=='object')throw Error('Unsupported record');
+   if(c.reviewOnly!==undefined&&typeof c.reviewOnly!=='boolean')throw Error('Invalid reviewOnly flag');
+   const start=rows.length;
+   if(typeof c.schema==='string'&&c.schema.startsWith('expert-dataset-kit/review/')){
+     if(c.schema!=='expert-dataset-kit/review/1'||typeof c.case?.problem!=='string'||typeof c.case?.answer!=='string')
+       throw Error('Unsupported or malformed review envelope');
+     if(c.case.sourceConflict!==undefined)throw Error('Put sourceConflict on the outer review envelope');
+     rows.push(newDraft({...c.case,reviewOnly:true,sourceConflict:c.sourceConflict},str(c.case.group)||group));
+   }else if(c.mapping&&c.current_node){
+     rows.push(...activeBranch(c,group));
+   }else if(Array.isArray(c.messages)){
+     const m=c.messages.filter(v=>v&&['user','assistant'].includes(v.role)&&typeof v.content==='string'&&(!v.channel||v.channel==='final'))
+       .map(v=>({role:v.role,text:str(v.content),sourceDate:dateOnly(v.create_time??v.sourceDate)}));
+     rows.push(...pairs(m,group));
+   }else if(typeof c.problem==='string'&&typeof c.answer==='string'){
+     rows.push(newDraft(c,str(c.group)||group));
+   }else throw Error('Unsupported record; use a ChatGPT export, messages array or documented case format');
+   if(c.reviewOnly===true)for(let j=start;j<rows.length;j++)rows[j].reviewOnly=true;
+   if(rows.length>10000)throw Error('Too many examples; split input into batches');
+ }
+ if(!rows.length)throw Error('No visible user/assistant text pairs');
+ return rows;
+}
+function validate(c){
+ const errors=[];
+ if(c.reviewOnly===true)errors.push('Review only. Export disabled by source.');
+ if(decisionFields.some(k=>c[k]!==undefined&&(typeof c[k]!=='string'||c[k].length>limit)))errors.push('Invalid decision context');
+ if(!!str(c.changedFact)!==!!str(c.changedResponse))errors.push('Complete both variation fields or clear both');
+ if(c.excluded===true)errors.push('Excluded from export');
+ if(c.sourceDate&&!dateOnly(c.sourceDate))errors.push('Invalid source date');
+ if(c.correctionResolved===true&&(!str(c.resolutionNote)||redact(c.resolutionNote).count||c.resolutionNote.length>2000))
+   errors.push('Resolution note must be safe and complete');
+ if(c.correctionFollowed===true&&(c.correctionResolved!==true||!str(c.resolutionNote)||redact(c.resolutionNote).count))
+   errors.push(c.sourceConflict?'Resolve the declared source conflict with a reviewer note':'Resolve possible later correction with safe reviewer note');
+ for(const f of fields)if(!str(c[f]))errors.push('Missing '+f);
+ if(fields.some(f=>typeof c[f]!=='string'||c[f].length>limit)||typeof c.group!=='string'||!c.group.trim()||c.group.length>200)
+   errors.push('Invalid field or grouping');
+ if(!c.reviewOnly){
+   if(!['owned','permission','synthetic'].includes(c.rights))errors.push('Confirm rights to use the example');
+   if(!['verified','self-reported','synthetic'].includes(c.evidence))errors.push('Label outcome evidence');
+   if(c.reviewed!==true)errors.push('Human review required');
+ }
+ if(privateFields.some(f=>redact(c[f]).count))errors.push('Sensitive patterns remain; redact or edit');
+ return {ok:!errors.length,errors};
+}
 // Conflict detection is deliberately conservative: same normalized task, differing answers;
 // close prompts with divergent numeric or negation signals. Not a truth adjudicator.
 const taskNorm=x=>norm(x).replace(/[?!.,;:]+/g,' ').replace(/\s+/g,' ').trim();
@@ -47,7 +128,7 @@ function findConflicts(cases){
  }
  // Link each member to representatives of differing answers without quadratic comparisons.
  for(const g of byPrompt.values()){if(g.size<2)continue;const observed=[...g.values()];for(let k=0;k<observed.length;k++){const other=observed[(k+1)%observed.length][0];for(const i of observed[k])add(i,other,'Same normalized task, different answers');}}
- for(let i=0;i<cases.length;i++)if(cases[i].correctionFollowed===true&&cases[i].correctionResolved!==true&&cases[i].excluded!==true)results[i].reasons.push('Possible later correction');
+ for(let i=0;i<cases.length;i++)if(cases[i].correctionFollowed===true&&cases[i].correctionResolved!==true&&cases[i].excluded!==true)results[i].reasons.push(cases[i].sourceConflict?'Declared source conflict':'Possible later correction');
  return results;
 }
 function assessCases(cases){const conflicts=findConflicts(cases);return cases.map((c,i)=>{const base=validate(c),r=conflicts[i];return {...r,ok:base.ok&&r.related.length===0,errors:[...base.errors,...(r.related.length?['Potential contradiction: compare related cases, qualify distinct contexts or exclude superseded entries.']:[])]};});}
@@ -63,7 +144,7 @@ function splitCases(cases){
  if(assessment.some(r=>r.related.length))warnings.push('Potential contradictions held out of training and evaluation.');
  return {train:rows.filter(c=>!hold.has(root(c.group))),eval:rows.filter(c=>hold.has(root(c.group))),warnings};
 }
-function exportDataset(cases){let assessment=assessCases(cases),safe=cases.filter((c,i)=>assessment[i].ok),s=splitCases(cases);const toLine=c=>JSON.stringify({messages:[{role:'user',content:str(c.problem)},{role:'assistant',content:str(c.answer)}]});const toJSONL=rows=>rows.map(toLine).join('\n')+(rows.length?'\n':'');let train=s.train.length,ev=s.eval.length;const details=(rows,split)=>rows.map(c=>({split,group:str(c.group),workflow:str(c.workflow),rationale:str(c.rationale),outcome:str(c.outcome),evidence:c.evidence,rights:c.rights,...(dateOnly(c.sourceDate)?{sourceDate:dateOnly(c.sourceDate)}:{}),...(c.correctionResolved===true?{correctionResolution:str(c.resolutionNote)}:{})}));return {train:toJSONL(s.train),eval:toJSONL(s.eval),summary:{schema:'expert-dataset-kit/1',exported:train+ev,train,eval:ev,held:cases.length-safe.length,conflictsHeld:assessment.filter((r,i)=>cases[i].excluded!==true&&(r.related.length||r.reasons.includes('Possible later correction'))&&!r.ok).length,excluded:cases.filter(c=>c.excluded===true).length,duplicates:safe.length-train-ev,warnings:s.warnings,provenance:[...details(s.train,'train'),...details(s.eval,'eval')]}};}
+function exportDataset(cases){let assessment=assessCases(cases),safe=cases.filter((c,i)=>assessment[i].ok),s=splitCases(cases);const toLine=c=>JSON.stringify({messages:[{role:'user',content:str(c.problem)},{role:'assistant',content:str(c.answer)}]});const toJSONL=rows=>rows.map(toLine).join('\n')+(rows.length?'\n':'');let train=s.train.length,ev=s.eval.length;const details=(rows,split)=>rows.map(c=>({split,group:str(c.group),workflow:str(c.workflow),rationale:str(c.rationale),outcome:str(c.outcome),evidence:c.evidence,rights:c.rights,...context(c),...(dateOnly(c.sourceDate)?{sourceDate:dateOnly(c.sourceDate)}:{}),...(c.correctionResolved===true?{correctionResolution:str(c.resolutionNote)}:{})}));return {train:toJSONL(s.train),eval:toJSONL(s.eval),summary:{schema:'expert-dataset-kit/1',exported:train+ev,train,eval:ev,held:cases.length-safe.length,conflictsHeld:assessment.filter((r,i)=>cases[i].excluded!==true&&(r.related.length||r.reasons.length)&&!r.ok).length,excluded:cases.filter(c=>c.excluded===true).length,duplicates:safe.length-train-ev,warnings:s.warnings,provenance:[...details(s.train,'train'),...details(s.eval,'eval')]}};}
 // Transparent, non-authoritative discovery. Scores are a triage heuristic, not value or correctness.
 function analyzeCase(c={}){
  const text=[c.problem,c.answer,c.rationale,c.outcome].map(str).join(' ');
@@ -79,13 +160,14 @@ function analyzeCase(c={}){
  if(/\b(?:steps?|workflow|checklist|repeat|procedure|when|whenever|every)\b/i.test(text))addSignal('Reusable workflow',10);
  if(!str(c.problem))ask('problem','What specific situation triggered the decision? What was known at the time?');
  if(!str(c.answer))ask('answer','What exactly should someone do next, in order?');
- if(c.correctionFollowed===true)ask('answer','A later user message contains a possible correction. Was this answer wrong? Replace it with the expert-approved action or remove this case.');
+ if(c.sourceConflict)ask('answer','The source flagged competing guidance. Which scope, date and authority apply?');
+ else if(c.correctionFollowed===true)ask('answer','A later user message contains a possible correction. Was this answer wrong? Replace it with the expert-approved action or remove this case.');
  if(!str(c.rationale))ask('rationale',signals.includes('Correction')?'What was wrong with the original action, and what rule prevents that mistake next time?':signals.includes('Trade-off')?'What alternatives did you consider, and why did this choice win?':'What decision rule or condition made this action appropriate? When would you choose differently?');
  if(!str(c.outcome))ask('outcome',signals.includes('Measurable outcome')?'What was measured before and after? Include units, timeframe, and verified result or state unknown.':'What actually happened after the decision? If not observed, record that explicitly.');
- if(!['verified','self-reported','synthetic'].includes(c.evidence))ask('evidence','How do you know the result? Independently checked, your own report, or fictional exercise?');
- if(!['owned','permission','synthetic'].includes(c.rights))ask('rights','Do you own this material and have permission for this use, including any third-party contributions?');
- if([...fields,'group'].some(f=>redact(c[f]).count))ask('privacy','Common sensitive patterns found. Remove them and manually review context, names and confidential details.');
- if(c.reviewed!==true)ask('reviewed','Review the entire case, evidence and rights before approval. Discovery cannot approve it.');
+ if(!c.reviewOnly&&!['verified','self-reported','synthetic'].includes(c.evidence))ask('evidence','How do you know the result? Independently checked, your own report, or fictional exercise?');
+ if(!c.reviewOnly&&!['owned','permission','synthetic'].includes(c.rights))ask('rights','Do you own this material and have permission for this use, including any third-party contributions?');
+ if(privateFields.some(f=>redact(c[f]).count))ask('privacy','Common sensitive patterns found. Remove them and manually review context, names and confidential details.');
+ if(!c.reviewOnly&&c.reviewed!==true)ask('reviewed','Review the entire case, evidence and rights before approval. Discovery cannot approve it.');
  return {score:Math.min(100,score),signals,questions};
 }
 function rankCases(cases){return cases.map((c,index)=>({index,...analyzeCase(c)})).sort((a,b)=>b.score-a.score||a.index-b.index);}
@@ -112,9 +194,9 @@ function importSuggestions(text){
    return {key:r.key,priority:r.priority,reason:redact(r.reason).text,questions:r.questions.map(q=>redact(q).text)};
  });
 }
-function exportReviewCase(c){if(!c||!str(c.problem)||!str(c.answer))throw Error('Select a case with a problem and answer.');
+function exportReviewCase(c){if(c?.reviewOnly)throw Error('Review-only case cannot leave this session.');if(!c||!str(c.problem)||!str(c.answer))throw Error('Select a case with a problem and answer.');
  const result=Object.fromEntries(['problem','answer','rationale','outcome'].map(f=>[f,str(c[f])]));
  if(Object.values(result).some(x=>redact(x).count))throw Error('Detected sensitive patterns remain. Redact and manually review first.');
  return {group:'review-only',workflow:'Selected review case',...result};}
-return {newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases,exportModule,caseKey,importSuggestions,exportReviewCase,findConflicts,assessCases};
+return {decisionFields,newDraft,redact,importRecords,validate,splitCases,exportDataset,analyzeCase,rankCases,exportModule,caseKey,importSuggestions,exportReviewCase,findConflicts,assessCases};
 });
